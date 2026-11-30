@@ -41,5 +41,3 @@ Testado neste ambiente com SQLite no Linux: cálculo de meses e fins de mês, li
 Desenvolvido por Lourenço Balbinotti.
 - E-mail: lourencobalbinoti@gmail.com
 - GitHub: https://github.com/lourencodb
-
-Versão 1.2: créditos no rodapé, links de contato e correção da máscara de data em todos os formulários. Nenhuma alteração no banco de dados.
