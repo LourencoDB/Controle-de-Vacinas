@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-//go:embed ui.html
+//go:embed ui.html logo.png icone.ico
 var assets embed.FS
 
 const dateLayout = "2006-01-02"
@@ -296,7 +296,7 @@ func (a *App) serve(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "strict-origin")
 	w.Header().Set("X-Frame-Options", "DENY")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 	if r.Host != a.host || !strings.HasPrefix(r.URL.Path, a.base+"/") {
 		http.NotFound(w, r)
 		return
@@ -438,6 +438,20 @@ func (a *App) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
+	case path == "/icone.ico" || path == "/logo.png":
+		name := strings.TrimPrefix(path, "/")
+		data, err := assets.ReadFile(name)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		if name == "icone.ico" {
+			w.Header().Set("Content-Type", "image/x-icon")
+		} else {
+			w.Header().Set("Content-Type", "image/png")
+		}
+		w.Write(data)
+		return
 	case path == "/":
 		p.View = "home"
 		p.Search = r.URL.Query().Get("q")
