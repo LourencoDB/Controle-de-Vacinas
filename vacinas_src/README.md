@@ -1,9 +1,9 @@
-# Controle Vacinal 1.4
+# Controle Vacinal 1.5
 
-Aplicativo local para Windows 10/11 (64 bits), escrito em Go, com interface HTML embutida e banco SQLite (`winsqlite3.dll` do próprio Windows). Não necessita instalação de Go, Python ou servidor externo para executar o EXE. A interface abre no navegador padrão, em um endereço privado 127.0.0.1 com token de sessão. Não utiliza internet. Não feche apenas a aba: para encerrar o processo, use Configurações > Encerrar aplicativo.
+Aplicativo local para Windows 10/11 (64 bits), escrito em Go, com interface HTML embutida e banco SQLite (`winsqlite3.dll` do próprio Windows). Não necessita instalação de Go, Python ou servidor externo para executar o EXE. A interface abre no navegador padrão, em um endereço privado 127.0.0.1 com token de sessão. Não utiliza internet. Ao fechar a última aba do sistema, o processo encerra automaticamente após aproximadamente 10 segundos. A opção Configurações > Encerrar aplicativo continua disponível.
 
 ## Uso
-Todas as datas nos formulários são digitadas no padrão brasileiro dd/mm/aaaa. O título Controle Vacinal no cabeçalho retorna ao painel inicial. O banco mantém o formato interno ISO da versão 1.0, sem migração.
+Todas as datas nos formulários são digitadas no padrão brasileiro dd/mm/aaaa. O título Controle Vacinal no cabeçalho retorna ao painel inicial. O banco mantém o formato interno ISO da versão 1.0.
 
 1. Execute `ControleVacinal.exe` e aguarde a abertura do navegador.
 2. Cadastre as crianças, informe nome e nascimento. Responsável, contato do responsável e observações são opcionais. O contato aparece na ficha individual e na impressão.
@@ -47,3 +47,5 @@ Versão 1.2: créditos no rodapé, links de contato e correção da máscara de 
 Versão 1.3: ícone do executável Windows em múltiplas resoluções, favicon e logo do cabeçalho com a imagem enviada. O arquivo .syso está incluído para recompilação em Windows x64; para regenerar os ícones, execute `python gerar_icone.py` com Pillow instalado. Banco de dados inalterado.
 
 Versão 1.4: campo opcional de contato do responsável no cadastro, edição e ficha individual (inclusive impressão). Migração automática e idempotente do SQLite; os registros anteriores são preservados e o contato começa vazio. Recomenda-se fazer backup antes de atualizar.
+
+Versão 1.5: encerramento automático após 10 segundos sem nenhuma aba conectada (SSE). Atualizar ou navegar dentro do sistema restabelece a conexão durante esse intervalo. Se o navegador não abrir ou não conectar, o processo encerra após 90 segundos. O encerramento aguarda as requisições em andamento e fecha o banco. Não altera o esquema SQLite. A detecção depende da conexão local com o navegador; suspensão do computador, descarte de abas ou interrupções podem afetá-la.

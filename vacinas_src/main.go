@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	"embed"
 	"encoding/hex"
@@ -57,6 +58,7 @@ type App struct {
 	base, host, path string
 	tpl              *template.Template
 	server           *http.Server
+	life             *tabLifecycle
 }
 
 func (a *App) q(s string, args ...string) [][]string {
@@ -307,9 +309,18 @@ func (a *App) serve(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "strict-origin")
 	w.Header().Set("X-Frame-Options", "DENY")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 	if r.Host != a.host || !strings.HasPrefix(r.URL.Path, a.base+"/") {
 		http.NotFound(w, r)
+		return
+	}
+	// Long-lived tab connections must not hold the database mutex.
+	if r.URL.Path == a.base+"/presence" {
+		if a.life == nil || r.Method != http.MethodGet {
+			http.NotFound(w, r)
+			return
+		}
+		a.life.serve(w, r)
 		return
 	}
 	a.mu.Lock()
@@ -439,7 +450,7 @@ func (a *App) serve(w http.ResponseWriter, r *http.Request) {
 		case "/exit":
 			p.View = "exit"
 			a.render(w, p)
-			go func() { time.Sleep(300 * time.Millisecond); a.server.Close() }()
+			go func() { time.Sleep(300 * time.Millisecond); a.life.stop() }()
 		default:
 			http.NotFound(w, r)
 		}
@@ -546,6 +557,7 @@ func run() error {
 		return e
 	}
 	a.host = l.Addr().String()
+	a.life = newTabLifecycle(90*time.Second, 10*time.Second)
 	a.server = &http.Server{Handler: http.HandlerFunc(a.serve), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second}
 	url := "http://" + a.host + a.base + "/"
 	fmt.Println(url)
@@ -554,7 +566,16 @@ func run() error {
 			notify("Abra este endereço no navegador: " + url)
 		}
 	}
+	// Shutdown waits for ordinary in-flight requests before closing SQLite.
+	shutdownDone := make(chan struct{})
+	go func() {
+		<-a.life.done
+		_ = a.server.Shutdown(context.Background())
+		close(shutdownDone)
+	}()
 	e = a.server.Serve(l)
+	a.life.stop()
+	<-shutdownDone
 	if e == http.ErrServerClosed {
 		return nil
 	}
