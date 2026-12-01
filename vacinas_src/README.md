@@ -1,4 +1,4 @@
-# Controle Vacinal 1.3
+# Controle Vacinal 1.4
 
 Aplicativo local para Windows 10/11 (64 bits), escrito em Go, com interface HTML embutida e banco SQLite (`winsqlite3.dll` do próprio Windows). Não necessita instalação de Go, Python ou servidor externo para executar o EXE. A interface abre no navegador padrão, em um endereço privado 127.0.0.1 com token de sessão. Não utiliza internet. Não feche apenas a aba: para encerrar o processo, use Configurações > Encerrar aplicativo.
 
@@ -6,7 +6,7 @@ Aplicativo local para Windows 10/11 (64 bits), escrito em Go, com interface HTML
 Todas as datas nos formulários são digitadas no padrão brasileiro dd/mm/aaaa. O título Controle Vacinal no cabeçalho retorna ao painel inicial. O banco mantém o formato interno ISO da versão 1.0, sem migração.
 
 1. Execute `ControleVacinal.exe` e aguarde a abertura do navegador.
-2. Cadastre as crianças, informe nome e nascimento. Responsável e observações são opcionais.
+2. Cadastre as crianças, informe nome e nascimento. Responsável, contato do responsável e observações são opcionais. O contato aparece na ficha individual e na impressão.
 3. Abra a ficha e registre as doses confirmadas na caderneta ou exceções avaliadas pela equipe de saúde.
 4. Em Calendário de vacinas, adicione etapas por idade em meses, edite ou desative as existentes. A data opcional de nascimento inicial limita quais crianças recebem a regra. Cada idade é uma etapa independente.
 5. Em Configurações, faça backup e encerre o aplicativo. Banco padrão: `%LOCALAPPDATA%\ControleVacinal\vacinas.db`. O backup é baixado pelo navegador (normalmente na pasta Downloads, conforme as preferências do navegador). Para restaurar manualmente, encerre todas as instâncias, preserve uma cópia do banco atual e substitua `vacinas.db` pelo backup desejado.
@@ -45,3 +45,5 @@ Desenvolvido por Lourenço Balbinotti.
 Versão 1.2: créditos no rodapé, links de contato e correção da máscara de data em todos os formulários. Nenhuma alteração no banco de dados.
 
 Versão 1.3: ícone do executável Windows em múltiplas resoluções, favicon e logo do cabeçalho com a imagem enviada. O arquivo .syso está incluído para recompilação em Windows x64; para regenerar os ícones, execute `python gerar_icone.py` com Pillow instalado. Banco de dados inalterado.
+
+Versão 1.4: campo opcional de contato do responsável no cadastro, edição e ficha individual (inclusive impressão). Migração automática e idempotente do SQLite; os registros anteriores são preservados e o contato começa vazio. Recomenda-se fazer backup antes de atualizar.

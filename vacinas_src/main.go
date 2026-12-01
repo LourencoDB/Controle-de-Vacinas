@@ -32,10 +32,10 @@ type Rule struct {
 	Active           bool
 }
 type Child struct {
-	ID                                                    int
-	Name, Birth, Guardian, Note, Age, Status, Label, Next string
-	Late, Today, Soon, Done, Total                        int
-	Doses                                                 []Dose
+	ID                                                             int
+	Name, Birth, Guardian, Contact, Note, Age, Status, Label, Next string
+	Late, Today, Soon, Done, Total                                 int
+	Doses                                                          []Dose
 }
 type Dose struct {
 	Rule
@@ -132,7 +132,7 @@ func age(b, t time.Time) string {
 	return fmt.Sprintf("%d m · %d d", m, d)
 }
 func (a *App) init() {
-	for _, s := range []string{`PRAGMA foreign_keys=ON`, `PRAGMA busy_timeout=5000`, `CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT NOT NULL)`, `CREATE TABLE IF NOT EXISTS children(id INTEGER PRIMARY KEY,name TEXT NOT NULL,birth TEXT NOT NULL,guardian TEXT NOT NULL DEFAULT '',note TEXT NOT NULL DEFAULT '')`, `CREATE TABLE IF NOT EXISTS rules(id INTEGER PRIMARY KEY,name TEXT NOT NULL,months INTEGER NOT NULL CHECK(months BETWEEN 0 AND 240),birth_from TEXT NOT NULL DEFAULT '',note TEXT NOT NULL DEFAULT '',active INTEGER NOT NULL DEFAULT 1)`, `CREATE TABLE IF NOT EXISTS records(child_id INTEGER NOT NULL REFERENCES children(id),rule_id INTEGER NOT NULL REFERENCES rules(id),kind TEXT NOT NULL CHECK(kind IN ('applied','exception')),date TEXT NOT NULL,reason TEXT NOT NULL DEFAULT '',snapshot_name TEXT NOT NULL,snapshot_months INTEGER NOT NULL,snapshot_due TEXT NOT NULL,PRIMARY KEY(child_id,rule_id))`} {
+	for _, s := range []string{`PRAGMA foreign_keys=ON`, `PRAGMA busy_timeout=5000`, `CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT NOT NULL)`, `CREATE TABLE IF NOT EXISTS children(id INTEGER PRIMARY KEY,name TEXT NOT NULL,birth TEXT NOT NULL,guardian TEXT NOT NULL DEFAULT '',note TEXT NOT NULL DEFAULT '',contact TEXT NOT NULL DEFAULT '')`, `CREATE TABLE IF NOT EXISTS rules(id INTEGER PRIMARY KEY,name TEXT NOT NULL,months INTEGER NOT NULL CHECK(months BETWEEN 0 AND 240),birth_from TEXT NOT NULL DEFAULT '',note TEXT NOT NULL DEFAULT '',active INTEGER NOT NULL DEFAULT 1)`, `CREATE TABLE IF NOT EXISTS records(child_id INTEGER NOT NULL REFERENCES children(id),rule_id INTEGER NOT NULL REFERENCES rules(id),kind TEXT NOT NULL CHECK(kind IN ('applied','exception')),date TEXT NOT NULL,reason TEXT NOT NULL DEFAULT '',snapshot_name TEXT NOT NULL,snapshot_months INTEGER NOT NULL,snapshot_due TEXT NOT NULL,PRIMARY KEY(child_id,rule_id))`} {
 		a.q(s)
 	}
 	a.q("BEGIN IMMEDIATE")
@@ -142,6 +142,17 @@ func (a *App) init() {
 			a.db.query("ROLLBACK")
 		}
 	}()
+	// Migrate existing databases without changing existing child or vaccination records.
+	hasContact := false
+	for _, column := range a.q("PRAGMA table_info(children)") {
+		if column[1] == "contact" {
+			hasContact = true
+			break
+		}
+	}
+	if !hasContact {
+		a.q("ALTER TABLE children ADD COLUMN contact TEXT NOT NULL DEFAULT ''")
+	}
 	if len(a.q("SELECT value FROM meta WHERE key='seeded'")) == 0 {
 		for _, m := range []int{2, 3, 4, 5, 6, 7, 9, 12, 15} {
 			for _, n := range initial[m] {
@@ -184,8 +195,8 @@ func (a *App) children() []Child {
 	}
 	var out []Child
 	t := today()
-	for _, r := range a.q("SELECT id,name,birth,guardian,note FROM children ORDER BY name COLLATE NOCASE,id") {
-		c := Child{ID: num(r[0]), Name: r[1], Birth: r[2], Guardian: r[3], Note: r[4], Status: "ok", Label: "Sem pendência próxima"}
+	for _, r := range a.q("SELECT id,name,birth,guardian,note,contact FROM children ORDER BY name COLLATE NOCASE,id") {
+		c := Child{ID: num(r[0]), Name: r[1], Birth: r[2], Guardian: r[3], Note: r[4], Contact: r[5], Status: "ok", Label: "Sem pendência próxima"}
 		b := parseDate(c.Birth)
 		c.Age = age(b, t)
 		for _, rule := range rs {
@@ -329,13 +340,14 @@ func (a *App) serve(w http.ResponseWriter, r *http.Request) {
 				panic(fmt.Errorf("Nascimento fora do intervalo permitido."))
 			}
 			g := field(r, "guardian", 180, false)
+			c := field(r, "contact", 180, false)
 			n := field(r, "note", 1000, false)
 			id := num(r.FormValue("id"))
 			if id > 0 {
 				a.findChild(id)
-				a.q("UPDATE children SET name=?,birth=?,guardian=?,note=? WHERE id=?", name, birth, g, n, str(id))
+				a.q("UPDATE children SET name=?,birth=?,guardian=?,note=?,contact=? WHERE id=?", name, birth, g, n, c, str(id))
 			} else {
-				a.q("INSERT INTO children(name,birth,guardian,note) VALUES(?,?,?,?)", name, birth, g, n)
+				a.q("INSERT INTO children(name,birth,guardian,note,contact) VALUES(?,?,?,?,?)", name, birth, g, n, c)
 				id = num(a.q("SELECT last_insert_rowid()")[0][0])
 			}
 			a.redirect(w, r, "/child/"+str(id), "salvo")
